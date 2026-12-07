@@ -10,3 +10,14 @@
 .fade-leave-from {
 	opacity: 1;
 }
+
+// form feedback that replaces the submit button (see useExternalForm)
+.form-feedback-enter-active,
+.form-feedback-leave-active {
+	transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.form-feedback-enter-from,
+.form-feedback-leave-to {
+	opacity: 0;
+	transform: translateY(6px);
+}

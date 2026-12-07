@@ -43,6 +43,7 @@ const ContentMarquee = defineAsyncComponent(() => import('~/components/common/la
 const OpenPosition = defineAsyncComponent(() => import('~/components/common/layout/OpenPosition.vue'))
 const DiscoverProjects = defineAsyncComponent(() => import('~/components/common/layout/DiscoverProjects.vue'))
 const Results = defineAsyncComponent(() => import('~/components/common/layout/Results.vue'))
+const TextBlock = defineAsyncComponent(() => import('~/components/common/layout/TextBlock.vue'))
 
 export default defineNuxtPlugin(nuxtApp => {
     nuxtApp.vueApp.component('a-link', ALink)
@@ -87,5 +88,6 @@ export default defineNuxtPlugin(nuxtApp => {
     nuxtApp.vueApp.component('layout-open-position', OpenPosition)
     nuxtApp.vueApp.component('layout-discover-projects', DiscoverProjects)
     nuxtApp.vueApp.component('layout-results', Results)
+    nuxtApp.vueApp.component('layout-text-block', TextBlock)
 })
 

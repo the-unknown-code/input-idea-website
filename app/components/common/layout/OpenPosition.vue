@@ -26,16 +26,61 @@ const stackOffset = (index: number) =>
 const setActivePosition = (index: number) => {
   activePosition.value = index;
   curriculumName.value = '';
+  curriculumFile.value = null;
+  jobForm.reset();
 };
 
 const updateCurriculum = (event: Event) => {
   const input = event.target as HTMLInputElement;
-  curriculumName.value = input.files?.[0]?.name ?? '';
+  curriculumFile.value = input.files?.[0] ?? null;
+  curriculumName.value = curriculumFile.value?.name ?? '';
 };
 
 const updateCustomCurriculum = (event: Event) => {
   const input = event.target as HTMLInputElement;
-  customCurriculumName.value = input.files?.[0]?.name ?? '';
+  customCurriculumFile.value = input.files?.[0] ?? null;
+  customCurriculumName.value = customCurriculumFile.value?.name ?? '';
+};
+
+// submit logic lives in the editable scripts public/forms/job-application.js
+// and public/forms/spontaneous-application.js
+const jobForm = useExternalForm('job-application');
+const spontaneousForm = useExternalForm('spontaneous-application');
+const emptyCandidate = () => ({ firstName: '', lastName: '', email: '', phone: '', privacy: false, marketing: false });
+const jobData = reactive(emptyCandidate());
+const customData = reactive({ ...emptyCandidate(), message: '' });
+const curriculumFile = ref<File | null>(null);
+const customCurriculumFile = ref<File | null>(null);
+
+const submitJob = async (event: Event) => {
+  const form = event.target as HTMLFormElement;
+  const ok = await jobForm.submit({
+    position: positions.value[activePosition.value]?.title ?? '',
+    ...jobData,
+    curriculum: curriculumFile.value,
+    page: location.pathname,
+  }, form);
+  if (ok) {
+    Object.assign(jobData, emptyCandidate());
+    curriculumFile.value = null;
+    curriculumName.value = '';
+    form.reset();
+  }
+};
+
+const submitSpontaneous = async (event: Event) => {
+  const form = event.target as HTMLFormElement;
+  const ok = await spontaneousForm.submit({
+    ...customData,
+    curriculum: customCurriculumFile.value,
+    page: location.pathname,
+  }, form);
+  if (ok) {
+    Object.assign(customData, { ...emptyCandidate(), message: '' });
+    customCurriculumFile.value = null;
+    customCurriculumName.value = '';
+    form.reset();
+  }
 };
 
 watch(
@@ -87,19 +132,37 @@ watch(
             <div class="form">
               <p class="form__title p --yellow">Entra a far parte del team</p>
 
-              <div class="form__fields">
-                <ui-form-input placeholder="Nome*" />
-                <ui-form-input placeholder="Cognome*" />
-                <ui-form-input placeholder="Email*"
-                  type="email" />
-                <ui-form-input placeholder="Telefono*"
-                  type="tel" />
+              <form class="form__fields"
+                @submit.prevent="submitJob">
+                <ui-form-input v-model="jobData.firstName"
+                  name="firstName"
+                  placeholder="Nome*"
+                  autocomplete="given-name"
+                  required />
+                <ui-form-input v-model="jobData.lastName"
+                  name="lastName"
+                  placeholder="Cognome*"
+                  autocomplete="family-name"
+                  required />
+                <ui-form-input v-model="jobData.email"
+                  name="email"
+                  placeholder="Email*"
+                  type="email"
+                  autocomplete="email"
+                  required />
+                <ui-form-input v-model="jobData.phone"
+                  name="phone"
+                  placeholder="Telefono*"
+                  type="tel"
+                  autocomplete="tel"
+                  required />
 
                 <label class="form__file-input">
                   <span class="p-small">{{
                     curriculumName || 'Curriculum'
                   }}</span>
                   <input type="file"
+                    name="curriculum"
                     accept=".pdf,.doc,.docx"
                     @change="updateCurriculum" />
                   <svg viewBox="0 0 24 24"
@@ -110,22 +173,38 @@ watch(
 
                 <div class="form__consents">
                   <label class="form__checkbox p-small --grey">
-                    <input type="checkbox" />
+                    <input v-model="jobData.privacy"
+                      type="checkbox"
+                      name="privacy"
+                      required />
                     <span>Ho preso visione dell’informativa sulla privacy*</span>
                   </label>
                   <label class="form__checkbox p-small --grey">
-                    <input type="checkbox" />
+                    <input v-model="jobData.marketing"
+                      type="checkbox"
+                      name="marketing" />
                     <span>Acconsento al trattamento dei dati per finalità di
                       marketing</span>
                   </label>
                 </div>
 
-                <button class="submit p --yellow"
-                  type="button">
-                  <b>Invia la tua candidatura</b>
-                  <ui-arrow />
-                </button>
-              </div>
+                <!-- feedback replaces the button for a few seconds -->
+                <Transition name="form-feedback"
+                  mode="out-in">
+                  <p v-if="jobForm.showFeedback.value"
+                    key="feedback"
+                    :class="['form__status p', jobForm.status.value === 'success' ? '--yellow' : '--white']"
+                    role="status">{{ jobForm.message.value }}</p>
+                  <button v-else
+                    key="button"
+                    class="submit p --yellow"
+                    type="submit"
+                    :disabled="jobForm.status.value === 'sending'">
+                    <b>{{ jobForm.status.value === 'sending' ? 'Invio in corso…' : 'Invia la tua candidatura' }}</b>
+                    <ui-arrow />
+                  </button>
+                </Transition>
+              </form>
             </div>
           </div>
         </div>
@@ -159,14 +238,33 @@ watch(
         </div>
 
         <div class="form custom-form__panel">
-          <div class="form__fields custom-form__fields">
-            <ui-form-input placeholder="Nome*" />
-            <ui-form-input placeholder="Cognome*" />
-            <ui-form-input placeholder="Email*"
-              type="email" />
-            <ui-form-input placeholder="Telefono*"
-              type="tel" />
-            <ui-form-input class="custom-form__message"
+          <form class="form__fields custom-form__fields"
+            @submit.prevent="submitSpontaneous">
+            <ui-form-input v-model="customData.firstName"
+              name="firstName"
+              placeholder="Nome*"
+              autocomplete="given-name"
+              required />
+            <ui-form-input v-model="customData.lastName"
+              name="lastName"
+              placeholder="Cognome*"
+              autocomplete="family-name"
+              required />
+            <ui-form-input v-model="customData.email"
+              name="email"
+              placeholder="Email*"
+              type="email"
+              autocomplete="email"
+              required />
+            <ui-form-input v-model="customData.phone"
+              name="phone"
+              placeholder="Telefono*"
+              type="tel"
+              autocomplete="tel"
+              required />
+            <ui-form-input v-model="customData.message"
+              class="custom-form__message"
+              name="message"
               placeholder="Messaggio" />
 
             <label class="form__file-input custom-form__file-input">
@@ -174,6 +272,7 @@ watch(
                 customCurriculumName || 'Curriculum'
               }}</span>
               <input type="file"
+                name="curriculum"
                 accept=".pdf,.doc,.docx"
                 @change="updateCustomCurriculum" />
               <svg viewBox="0 0 24 24"
@@ -184,22 +283,38 @@ watch(
 
             <div class="form__consents custom-form__consents">
               <label class="form__checkbox p-small --grey">
-                <input type="checkbox" />
+                <input v-model="customData.privacy"
+                  type="checkbox"
+                  name="privacy"
+                  required />
                 <span>Ho preso visione dell’informativa sulla privacy*</span>
               </label>
               <label class="form__checkbox p-small --grey">
-                <input type="checkbox" />
+                <input v-model="customData.marketing"
+                  type="checkbox"
+                  name="marketing" />
                 <span>Acconsento al trattamento dei dati per finalità di
                   marketing</span>
               </label>
             </div>
 
-            <button class="submit p --yellow"
-              type="button">
-              <b>Candidati</b>
-              <ui-arrow />
-            </button>
-          </div>
+            <!-- feedback replaces the button for a few seconds -->
+            <Transition name="form-feedback"
+              mode="out-in">
+              <p v-if="spontaneousForm.showFeedback.value"
+                key="feedback"
+                :class="['form__status p', spontaneousForm.status.value === 'success' ? '--yellow' : '--white']"
+                role="status">{{ spontaneousForm.message.value }}</p>
+              <button v-else
+                key="button"
+                class="submit p --yellow"
+                type="submit"
+                :disabled="spontaneousForm.status.value === 'sending'">
+                <b>{{ spontaneousForm.status.value === 'sending' ? 'Invio in corso…' : 'Candidati' }}</b>
+                <ui-arrow />
+              </button>
+            </Transition>
+          </form>
         </div>
       </div>
     </section>
@@ -581,5 +696,15 @@ watch(
       }
     }
   }
+}
+.form__status {
+  grid-column: 1 / -1;
+  margin: 32px auto 0;
+  text-align: center;
+}
+
+.layout-open-position .submit:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 </style>

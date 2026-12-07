@@ -3,10 +3,21 @@
     <input v-if="type !== 'textarea'"
       class="p-small"
       :type="type"
-      :placeholder="placeholder" />
+      :name="name"
+      :required="required"
+      :autocomplete="autocomplete"
+      :placeholder="placeholder"
+      :aria-label="placeholder"
+      :value="modelValue"
+      @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
     <textarea v-else
       class="p-small"
-      :placeholder="placeholder" />
+      :name="name"
+      :required="required"
+      :placeholder="placeholder"
+      :aria-label="placeholder"
+      :value="modelValue"
+      @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)" />
 
 
   </div>
@@ -22,8 +33,31 @@ defineProps({
     type: String,
     required: false,
     default: 'text'
+  },
+  // optional: v-model support for real forms
+  modelValue: {
+    type: String,
+    required: false,
+    default: undefined
+  },
+  name: {
+    type: String,
+    required: false,
+    default: undefined
+  },
+  required: {
+    type: Boolean,
+    required: false,
+    default: false
+  },
+  autocomplete: {
+    type: String,
+    required: false,
+    default: undefined
   }
 })
+
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 </script>
 
 <style lang="scss" scoped>

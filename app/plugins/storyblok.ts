@@ -21,6 +21,16 @@ export default defineNuxtPlugin({
 					? ((config.storyblokPreviewKey as string) || null)
 					: null
 			);
+			// static export: the token lives only on the server (private config), never in the
+			// exported HTML/payload. Drafts use the preview token.
+			if (import.meta.server && (config as any).staticExport) {
+				const storyblokApi = useStoryblokApi();
+				// @ts-expect-error - Storyblok API not typed
+				storyblokApi.accessToken = (config as any).storyblokVersion === 'draft'
+					? config.storyblokPreviewKey
+					: config.storyblokApiKey;
+			}
+
 			if (nuxtApp.$preview && previewToken.value) {
 				const storyblokApi = useStoryblokApi();
 				// @ts-expect-error - Storyblok API not typed

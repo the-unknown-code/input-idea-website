@@ -5,7 +5,8 @@
 .nitro
 .cache
 dist
-export
+# static export zips (root folder only — a bare "export" also ignored server/api/export/)
+/export/
 
 # Node dependencies
 node_modules

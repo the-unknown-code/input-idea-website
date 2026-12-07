@@ -17,7 +17,12 @@ type ConversationStep = {
   options: ChatOption[]
 }
 
+// "Prenoto una call" link: can be overridden in public/forms/ai-chat.js (bookCallUrl)
 const calendlyUrl = 'https://calendly.com/'
+
+// submit logic lives in the editable script public/forms/ai-chat.js
+const { status: sendStatus, message: sendMessage, showFeedback: sendFeedback, submit: sendToHandler, reset: resetSend } = useExternalForm('ai-chat')
+const answers = reactive({ topic: '', topicLabel: '', detail: '' })
 
 const flows: Record<string, ConversationStep> = {
   brand: {
@@ -95,23 +100,34 @@ const currentStep = computed<ConversationStep>((): any => {
 
 function selectOption(option: ChatOption) {
   if (step.value === 'initial') {
+    answers.topic = option.value
+    answers.topicLabel = option.label
+    // a new first answer clears what belonged to another path (after "← Indietro")
+    answers.detail = ''
     if (option.value === 'other') {
       step.value = 'other'
       return
     }
 
+    freeMessage.value = ''
     selectedFlow.value = option.value
     step.value = 'detail'
     return
   }
 
   if (step.value === 'detail') {
+    answers.detail = option.label
     step.value = 'contact'
     return
   }
 
   if (option.value === 'email') step.value = 'email'
-  if (option.value === 'call') window.open(calendlyUrl, '_blank', 'noopener,noreferrer')
+  if (option.value === 'call') {
+    // open first (inside the click, so popup blockers allow it), then notify the hook
+    const url = (getFormHandler('ai-chat')?.bookCallUrl as string | undefined) || calendlyUrl
+    window.open(url, '_blank', 'noopener,noreferrer')
+    notifyBookCall()
+  }
 }
 
 function submitMessage() {
@@ -120,9 +136,36 @@ function submitMessage() {
   step.value = 'contact'
 }
 
-function submitContact() {
+// optional hook in public/forms/ai-chat.js: receives the answers (and the free message)
+// when the visitor picks "Prenoto una call" instead of leaving their email
+function notifyBookCall() {
+  const data = {
+    topic: answers.topic,
+    topicLabel: answers.topicLabel,
+    detail: answers.detail,
+    message: freeMessage.value.trim(),
+    page: location.pathname,
+  }
+  loadFormScript('ai-chat')
+    .then(() => {
+      const hook = getFormHandler('ai-chat')?.onBookCall
+      return typeof hook === 'function' ? hook(data) : undefined
+    })
+    .catch((e) => console.error('[forms:ai-chat] onBookCall', e))
+}
+
+async function submitContact(event: Event) {
   if (!contact.firstName || !contact.lastName || !contact.email) return
-  step.value = 'complete'
+  const ok = await sendToHandler({
+    topic: answers.topic,
+    topicLabel: answers.topicLabel,
+    detail: answers.detail,
+    message: freeMessage.value.trim(),
+    ...contact,
+    page: location.pathname,
+  }, event.target as HTMLFormElement)
+  // keep the success message on screen for a moment, then the closing step
+  if (ok) setTimeout(() => (step.value = 'complete'), FORM_FEEDBACK_MS)
 }
 
 function goBack() {
@@ -145,6 +188,8 @@ function restart() {
   selectedFlow.value = ''
   freeMessage.value = ''
   Object.assign(contact, { firstName: '', lastName: '', email: '' })
+  Object.assign(answers, { topic: '', topicLabel: '', detail: '' })
+  resetSend()
 }
 </script>
 
@@ -222,8 +267,19 @@ function restart() {
             placeholder="Email aziendale"
             autocomplete="email"
             required>
-          <button class="button p-tiny --grey"
-            type="submit">Invia i miei dati</button>
+          <!-- feedback replaces the button for a few seconds -->
+          <Transition name="form-feedback"
+            mode="out-in">
+            <p v-if="sendFeedback"
+              key="feedback"
+              :class="['form-status p-tiny', sendStatus === 'success' ? '--yellow' : '--white']"
+              role="status">{{ sendMessage }}</p>
+            <button v-else
+              key="button"
+              class="button p-tiny --grey"
+              type="submit"
+              :disabled="sendStatus === 'sending'">{{ sendStatus === 'sending' ? 'Invio in corso…' : 'Invia i miei dati' }}</button>
+          </Transition>
         </form>
       </template>
 
@@ -340,5 +396,10 @@ function restart() {
   h2 {
     display: block;
   }
+}
+.chat-form .form-status {
+  align-self: center;
+  text-align: center;
+  padding: 12px 0;
 }
 </style>

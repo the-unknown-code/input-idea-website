@@ -87,6 +87,7 @@
 import type { StoryblokRichTextInput } from '@storyblok/richtext';
 import { PORTFOLIO } from '~/libs/data';
 import { storyblokFormat } from '~/libs/storyblok';
+import { getStoryblokVersion } from '~/libs/storyblok/stories';
 
 const filters = [
   {
@@ -196,7 +197,7 @@ const { data: serviceSlugs } = useAsyncData('servizi-slugs', async () => {
   const slugs: string[] = []
   for (let page = 1; ; page++) {
     const { data } = await storyblokApi.get('cdn/stories', {
-      version: $preview ? 'draft' : 'published',
+      version: getStoryblokVersion($preview),
       starts_with: 'servizi/',
       excluding_fields: 'body',
       per_page: 100,

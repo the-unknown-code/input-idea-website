@@ -43,6 +43,7 @@ import ContentMarquee from '../common/layout/ContentMarquee.vue';
 import OpenPosition from '../common/layout/OpenPosition.vue';
 import DiscoverProjects from '../common/layout/DiscoverProjects.vue';
 import Results from '../common/layout/Results.vue';
+import TextBlock from '../common/layout/TextBlock.vue';
 
 const props = defineProps({
 	bloks: {
@@ -99,7 +100,8 @@ const COMPONENT_MAP = {
 	"ContentMarquee": ContentMarquee,
 	"OpenPositions": OpenPosition,
 	"DiscoverProjects": DiscoverProjects,
-	"Results": Results
+	"Results": Results,
+	"TextBlock": TextBlock
 
 };
 
