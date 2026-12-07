@@ -8,7 +8,7 @@ export const EXPORT_WORKFLOW = 'static-export.yml';
 export const requireExportAuth = (event: Parameters<typeof getRequestHeader>[0]) => {
 	const expected = process.env.EXPORT_PASSWORD;
 	if (!expected) {
-		throw createError({ statusCode: 503, statusMessage: 'Export not configured' });
+		throw createError({ statusCode: 503, statusMessage: 'Manca la variabile EXPORT_PASSWORD' });
 	}
 	const given = Buffer.from(getRequestHeader(event, 'x-export-password') || '');
 	const wanted = Buffer.from(expected);
@@ -21,7 +21,8 @@ const githubConfig = () => {
 	const token = process.env.GITHUB_EXPORT_TOKEN;
 	const repo = process.env.GITHUB_EXPORT_REPO;
 	if (!token || !repo) {
-		throw createError({ statusCode: 503, statusMessage: 'GitHub export not configured' });
+		const missing = [!token && 'GITHUB_EXPORT_TOKEN', !repo && 'GITHUB_EXPORT_REPO'].filter(Boolean).join(', ');
+		throw createError({ statusCode: 503, statusMessage: `Manca la variabile ${missing}` });
 	}
 	return {
 		repo,

@@ -1,12 +1,18 @@
 import useAppStore from '~/store/useAppStore';
 
+// preview mode -> draft; otherwise the configured version (draft only in a draft static export)
+export const getStoryblokVersion = (preview: unknown): 'draft' | 'published' => {
+	if (preview) return 'draft';
+	return (useRuntimeConfig() as any).storyblokVersion === 'draft' ? 'draft' : 'published';
+};
+
 export const useAsyncStory = async (
 	url: string,
 	apiOptions: any = {},
 ) => {
 	const nuxtApp = useNuxtApp();
 	const { $preview } = nuxtApp;
-	const version: string = $preview ? 'draft' : 'published';
+	const version: string = getStoryblokVersion($preview);
 	const refreshKey: Ref<string> = ref(url);
 	const story: Ref<any> = ref({});
 
@@ -68,7 +74,7 @@ export const useGetAllStories = async (url: string, apiOptions: any = {}) => {
 	const storyblokApi = useStoryblokApi();
 	const nuxtApp = useNuxtApp();
 	const { $preview } = nuxtApp;
-	const version: string = $preview ? 'draft' : 'published';
+	const version: string = getStoryblokVersion($preview);
 
 	const PAGE_SIZE: number = 100;
 

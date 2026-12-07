@@ -1,6 +1,7 @@
 // Builds a fully static version of the site and zips it for FTP upload.
 // Usage: yarn export:static   ->   export/input-idea-static-YYYYMMDD-HHMM.zip
 // Flags: --allow-missing (zip even if links point to missing pages)
+//        --published     (only published Storyblok content; default also includes drafts)
 //        --no-zip        (leave the site in .output/public; used by the GitHub workflow)
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -12,8 +13,13 @@ const exportDir = resolve(root, 'export');
 
 const ALLOW_MISSING = process.argv.includes('--allow-missing');
 const NO_ZIP = process.argv.includes('--no-zip');
+const DRAFT_REQUESTED = !process.argv.includes('--published');
 const IN_GITHUB = process.env.GITHUB_ACTIONS === 'true';
 if (existsSync(resolve(root, '.env.local'))) process.loadEnvFile(resolve(root, '.env.local'));
+// drafts need a Storyblok *preview* token: STORYBLOK_PREVIEW_KEY, else STORYBLOK_KEY (already a preview token here)
+const PREVIEW_TOKEN = process.env.STORYBLOK_PREVIEW_KEY || process.env.STORYBLOK_KEY;
+const DRAFT = DRAFT_REQUESTED && !!PREVIEW_TOKEN;
+console.info(`[static-export] content: ${DRAFT ? 'published + drafts' : 'published only'}`);
 const SITE_URL = (process.env.SITE_URL || 'https://www.inputidea.it').replace(/\/$/, '');
 
 const run = (cmd, args, opts = {}) => {
@@ -23,7 +29,13 @@ const run = (cmd, args, opts = {}) => {
 
 // 1. static generate (published Storyblok content; images stay on Storyblok's CDN)
 run('npx', ['nuxt', 'generate', '--dotenv', '.env.local'], {
-	env: { ...process.env, STATIC_EXPORT: 'true', STORYBLOK_FORCE_DRAFT: 'false', SHOW_DEBUG: 'false' },
+	env: {
+		...process.env,
+		STATIC_EXPORT: 'true',
+		STORYBLOK_EXPORT_DRAFT: DRAFT ? 'true' : 'false',
+		STORYBLOK_FORCE_DRAFT: 'false', // keeps preview mode (visual-editor bridge) off
+		SHOW_DEBUG: 'false',
+	},
 });
 if (!existsSync(resolve(publicDir, 'index.html'))) {
 	console.error('Generate finished but .output/public/index.html is missing.');
@@ -58,11 +70,11 @@ for (const f of htmlFiles) {
 }
 
 // b) every published project/service in Storyblok
-const token = process.env.STORYBLOK_KEY;
+const token = DRAFT ? PREVIEW_TOKEN : process.env.STORYBLOK_KEY;
 if (token) {
 	for (let page = 1; ; page++) {
 		const res = await fetch(
-			`https://api.storyblok.com/v2/cdn/stories?token=${token}&version=published&per_page=100&page=${page}&excluding_fields=body`
+			`https://api.storyblok.com/v2/cdn/stories?token=${token}&version=${DRAFT ? 'draft' : 'published'}&per_page=100&page=${page}&excluding_fields=body`
 		);
 		if (!res.ok) {
 			console.warn(`⚠ Storyblok check skipped (HTTP ${res.status})`);
@@ -78,7 +90,9 @@ if (token) {
 	console.warn('⚠ STORYBLOK_KEY missing: Storyblok page check skipped');
 }
 
-const missing = [...expected].filter(([route]) => !exported.has(route));
+// pages deliberately left out of the static export (keep in sync with STATIC_EXCLUDED_PAGES in nuxt.config.ts)
+const EXCLUDED = ['/export', '/training'];
+const missing = [...expected].filter(([route]) => !exported.has(route) && !EXCLUDED.includes(route));
 const pages = [...exported].filter(r => !['/404', '/200'].includes(r)).sort();
 console.info(`\n[verify] ${pages.length} pages exported, ${expected.size} expected routes checked`);
 if (missing.length) {
@@ -93,6 +107,15 @@ if (missing.length) {
 		process.exit(1);
 	}
 }
+
+// safety: no Storyblok token may end up in the exported files
+const secrets = [process.env.STORYBLOK_KEY, process.env.STORYBLOK_PREVIEW_KEY].filter(Boolean);
+const leaked = walk(publicDir).filter(f => /\.(html|js|json|txt|xml)$/.test(f) && secrets.some(t => readFileSync(f, 'utf8').includes(t)));
+if (leaked.length) {
+	console.error(`✖ Storyblok token found in ${leaked.length} exported file(s), e.g. ${relative(publicDir, leaked[0])}. Not zipping.`);
+	process.exit(1);
+}
+console.info('[verify] no Storyblok token in the exported files');
 
 // 3. remove HTML comments (keeps Vue's hydration markers <!--[-->, <!--]-->, <!---->)
 const VUE_MARKER = /^(\[|\]|teleport (start|end)|)$/;

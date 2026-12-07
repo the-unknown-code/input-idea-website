@@ -6,6 +6,17 @@ defineProps({
   }
 })
 
+// submit logic lives in the editable script public/forms/contact.js
+const { status, message, showFeedback, submit } = useExternalForm('contact')
+
+const empty = () => ({ firstName: '', lastName: '', phone: '', email: '', message: '', privacy: false, marketing: false })
+const data = reactive(empty())
+
+const onSubmit = async (event: Event) => {
+  const form = event.target as HTMLFormElement
+  const ok = await submit({ ...data, page: location.pathname }, form)
+  if (ok) Object.assign(data, empty())
+}
 </script>
 
 <template>
@@ -18,30 +29,68 @@ defineProps({
         </h1>
       </div>
       <div>
-        <ui-form-input placeholder="Nome *" />
-        <ui-form-input placeholder="Cognome *" />
-        <ui-form-input placeholder="Telefono *"
-          type="tel" />
-        <ui-form-input placeholder="Email *"
-          type="email" />
-        <ui-form-input placeholder="Messaggio *"
-          type="textarea" />
+        <form @submit.prevent="onSubmit">
+          <ui-form-input v-model="data.firstName"
+            name="firstName"
+            placeholder="Nome *"
+            autocomplete="given-name"
+            required />
+          <ui-form-input v-model="data.lastName"
+            name="lastName"
+            placeholder="Cognome *"
+            autocomplete="family-name"
+            required />
+          <ui-form-input v-model="data.phone"
+            name="phone"
+            placeholder="Telefono *"
+            type="tel"
+            autocomplete="tel"
+            required />
+          <ui-form-input v-model="data.email"
+            name="email"
+            placeholder="Email *"
+            type="email"
+            autocomplete="email"
+            required />
+          <ui-form-input v-model="data.message"
+            name="message"
+            placeholder="Messaggio *"
+            type="textarea"
+            required />
 
-        <div class="consents">
-          <label class="checkbox p-small --grey">
-            <input type="checkbox" name="privacy" required />
-            <span>Ho preso visione dell’informativa sulla privacy*</span>
-          </label>
-          <label class="checkbox p-small --grey">
-            <input type="checkbox" name="marketing" />
-            <span>Acconsento al trattamento dei dati per finalità di marketing</span>
-          </label>
-        </div>
+          <div class="consents">
+            <label class="checkbox p-small --grey">
+              <input v-model="data.privacy"
+                type="checkbox"
+                name="privacy"
+                required />
+              <span>Ho preso visione dell’informativa sulla privacy*</span>
+            </label>
+            <label class="checkbox p-small --grey">
+              <input v-model="data.marketing"
+                type="checkbox"
+                name="marketing" />
+              <span>Acconsento al trattamento dei dati per finalità di marketing</span>
+            </label>
+          </div>
 
-        <div class="submit p-small --yellow">
-          <b>Invia</b>
-          <ui-arrow />
-        </div>
+          <!-- feedback replaces the button for a few seconds, then the button comes back -->
+          <Transition name="form-feedback"
+            mode="out-in">
+            <p v-if="showFeedback"
+              key="feedback"
+              :class="['form-status p-small', status === 'success' ? '--yellow' : '--white']"
+              role="status">{{ message }}</p>
+            <button v-else
+              key="button"
+              class="submit p-small --yellow"
+              type="submit"
+              :disabled="status === 'sending'">
+              <b>{{ status === 'sending' ? 'Invio in corso…' : 'Invia' }}</b>
+              <ui-arrow />
+            </button>
+          </Transition>
+        </form>
       </div>
     </div>
   </section>
@@ -52,6 +101,10 @@ defineProps({
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
+
+  .form-status {
+    margin-top: 16px;
+  }
 
   .consents {
     display: flex;
@@ -100,8 +153,17 @@ defineProps({
     flex-direction: row;
     gap: 8px;
     margin-top: 16px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--yellow);
     font-weight: bold;
     cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
 
     &:deep(.ui-arrow) {
       width: 10px;

@@ -52,6 +52,9 @@
 					<template v-else-if="state === 'success'">
 						Completato in {{ elapsedLabel }}.
 					</template>
+					<template v-else-if="!steps.length">
+						GitHub non ha avviato la build (Actions disattivate o problema di fatturazione sull'account GitHub).
+					</template>
 					<template v-else>
 						Qualcosa è andato storto.
 					</template>
@@ -146,7 +149,7 @@ const errorMessage = (e: any) =>
 	e?.statusCode === 401
 		? 'Password errata.'
 		: e?.statusCode === 503
-			? 'Esportazione non configurata sul server.'
+			? `Esportazione non configurata sul server (${e?.statusMessage ?? e?.data?.statusMessage ?? 'variabili mancanti'}).`
 			: e?.statusCode === 502
 				? `Errore GitHub — ${e?.statusMessage ?? e?.data?.statusMessage ?? ''}`
 				: `Errore di connessione (${e?.statusCode ?? 'rete'}), riprova.`;
@@ -289,6 +292,7 @@ onBeforeUnmount(stopTimers);
 
 <style lang="scss" scoped>
 .page-export {
+	font-family: $sans, sans-serif; // buttons/inputs don't inherit the site font by default
 	min-height: 100vh;
 	display: grid;
 	place-items: center;
@@ -352,6 +356,7 @@ input {
 }
 
 button {
+	font-family: inherit;
 	padding: 14px 20px;
 	border: 0;
 	border-radius: 12px;
